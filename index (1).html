@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en" style="background:#000000;">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Daylog</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daylog">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+
+<style>
+  :root{
+    --bg:#000000;
+    --green:#00FF41;
+    --green-dim:#0E8C2C;
+    --line:#0E3D17;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  textarea, input{ -webkit-appearance:none; appearance:none; border-radius:0; }
+  html,body{margin:0;padding:0; background:#000000;}
+  html{ height:100%; }
+  body{
+    background:var(--bg);
+    color:var(--green);
+    font-family:ui-monospace, "SF Mono", "Menlo", "Courier New", monospace;
+    font-size:13.5px;
+    line-height:1.5;
+    min-height:100%;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+
+  header{
+    padding:calc(env(safe-area-inset-top) + 20px) 16px 0;
+  }
+  header .boot{ color:var(--green-dim); font-size:13.5px; letter-spacing:0.02em; }
+  header .title{ font-size:17px; font-weight:bold; letter-spacing:0.03em; margin-top:6px; color:var(--green); }
+  header .title .cursor{
+    display:inline-block; width:8px; height:14px; background:var(--green);
+    margin-left:4px; animation:blink 1s steps(1) infinite; vertical-align:-2px;
+  }
+  @keyframes blink{0%,49%{opacity:1;}50%,100%{opacity:0;}}
+
+  .tabbar{ display:flex; gap:0; margin-top:14px; border-bottom:1px solid var(--line); }
+  .tab{
+    flex:1; text-align:center; padding:10px 0 11px; font-size:11.5px;
+    letter-spacing:0.06em; font-weight:bold; color:var(--green-dim);
+    background:none; border:none; font-family:inherit;
+    border-bottom:2px solid transparent;
+  }
+  .tab.active{ color:var(--green); border-bottom:2px solid var(--green); }
+
+  main{ padding:16px 14px 90px; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ---- BIG FULL-WIDTH INPUT BLOCKS (Today view) ---- */
+  .daylabel{
+    font-size:13.5px; color:var(--green-dim); letter-spacing:0.02em; margin-bottom:12px;
+  }
+
+  .input-twobox{ display:flex; gap:10px; margin-bottom:16px; }
+  .input-block{
+    flex:1; min-width:0;
+    border:1px solid var(--green);
+    border-radius:0;
+    padding:14px;
+    min-height:220px;
+    display:flex;
+    flex-direction:column;
+  }
+  .input-block .iblabel{
+    font-size:13.5px; letter-spacing:0.04em; font-weight:bold; margin-bottom:10px; color:var(--green);
+  }
+  .input-block textarea{
+    width:100%; flex:1; background:transparent; border:none; color:var(--green);
+    font-family:inherit; font-size:13.5px; padding:0; resize:none; line-height:1.5;
+  }
+  .input-block textarea::placeholder{ color:var(--green-dim); }
+  .input-block textarea:focus{ outline:none; }
+
+  .inrow{ display:flex; gap:8px; margin-bottom:10px; }
+  .inrow input{
+    flex:1; background:transparent; border:1px solid var(--green-dim); color:var(--green);
+    font-family:inherit; font-size:13.5px; padding:10px 11px;
+  }
+  .inrow input.time{ flex:0 0 70px; text-align:center; font-size:13.5px; }
+  .inrow input::placeholder{ color:var(--green-dim); }
+  .inrow input:focus{ outline:none; border-color:var(--green); }
+
+  .runbtn{
+    width:100%; background:var(--green); color:#000; border:none;
+    padding:13px; font-family:inherit; font-weight:bold;
+    font-size:13px; letter-spacing:0.06em; margin-bottom:8px;
+  }
+  .runbtn:active{ background:var(--green-dim); }
+
+  /* ---- ASK CARD ---- */
+  .ask-card{
+    border:1px solid var(--green);
+    padding:14px 14px 12px;
+    margin-bottom:18px;
+  }
+  .ask-card .ahead{
+    font-size:13.5px; color:var(--green); letter-spacing:0.03em; margin-bottom:10px; font-weight:bold;
+  }
+  .ask-row{
+    display:flex; gap:9px; align-items:flex-start; padding:8px 0;
+    border-top:1px dashed var(--line); font-size:13.5px;
+  }
+  .ask-row:first-child{ border-top:none; }
+
+  /* ---- LOG VIEW: entry feed, full width, spanning blocks ---- */
+  .entry-pair{ margin-bottom:24px; }
+  .block{
+    border-radius:0;
+    padding:16px 16px 18px;
+    min-height:100px;
+    display:flex;
+    flex-direction:column;
+  }
+  .block.problem{ border:1px solid var(--green); }
+  .block.solution{ border:1px solid var(--green); margin-top:-1px; }
+  .block-tag{ font-size:13.5px; letter-spacing:0.03em; font-weight:bold; margin-bottom:6px; color:var(--green); }
+  .block-date{ font-size:13.5px; color:var(--green-dim); letter-spacing:0.02em; margin-bottom:10px; }
+  .block-text{ font-size:13.5px; flex:1; color:var(--green); }
+  .block-text.faded{ opacity:0.45; }
+
+  .arrow-wrap{ display:flex; justify-content:center; align-items:center; height:0; position:relative; z-index:2; }
+  .arrow-wrap svg{ display:block; background:#000; }
+
+  .solution-bottom{
+    display:flex; align-items:flex-end; justify-content:flex-end; margin-top:10px;
+  }
+  .tick-btn{
+    flex:0 0 32px; width:32px; height:32px;
+    border:1.5px solid var(--green); color:var(--green);
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; background:transparent; font-family:inherit; padding:0;
+  }
+  .tick-btn.done{ border-color:var(--green); color:var(--green); }
+
+  .empty-line{ color:var(--green-dim); font-style:italic; font-size:13.5px; padding:8px 0; text-align:center; }
+
+  .chart-card{
+    border:1px solid var(--green-dim);
+    padding:12px 14px 16px; margin-bottom:20px;
+  }
+  .chart-card .ctitle{ font-size:13.5px; color:var(--green-dim); margin-bottom:8px; letter-spacing:0.02em; }
+  .chart-caption{ font-size:13.5px; color:var(--green-dim); text-align:center; margin-top:6px; }
+
+  /* ---- STATS VIEW ---- */
+  .statgrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+  .statbox{
+    border:1px solid var(--green-dim); padding:18px 12px 14px; text-align:center;
+  }
+  .statbox .sval{ font-size:24px; font-weight:bold; color:var(--green); line-height:1; font-family:inherit; }
+  .statbox .slabel{ font-size:13.5px; color:var(--green-dim); letter-spacing:0.02em; margin-top:8px; }
+
+  .sectiontitle{ font-size:13.5px; color:var(--green-dim); letter-spacing:0.02em; margin:4px 0 10px; }
+
+  .daylist{
+    border:1px solid var(--green-dim); margin-bottom:18px; overflow:hidden;
+  }
+  .daylist .drow{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 14px; border-top:1px solid var(--line); font-size:13.5px;
+  }
+  .daylist .drow:first-child{ border-top:none; }
+  .drow .dname{ color:var(--green); }
+  .drow .dstats{ font-size:13.5px; color:var(--green-dim); display:flex; gap:10px; }
+  .drow .dstats .ok{ color:var(--green); }
+  .drow .dstats .pending{ color:var(--green); }
+
+  ::-webkit-scrollbar{display:none;}
+</style>
+</head>
+<body style="background:#000000;">
+
+<header>
+  <div class="boot">&gt; SYSTEM MONITOR v3.0.0 — DAYLOG WATCHDOG</div>
+  <div class="title">DAYLOG<span class="cursor"></span></div>
+  <div class="tabbar">
+    <button class="tab active" id="tabToday">TODAY</button>
+    <button class="tab" id="tabLog">LOG</button>
+    <button class="tab" id="tabStats">STATS</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- TODAY VIEW: big input boxes only -->
+  <div class="view active" id="viewToday">
+
+    <div id="askZone"></div>
+
+    <div class="daylabel" id="todayLabelText"></div>
+
+    <div class="input-twobox">
+      <div class="input-block problem">
+        <div class="iblabel">[!] PROBLEM</div>
+        <textarea id="mText" placeholder="what happened today"></textarea>
+      </div>
+
+      <div class="input-block solution">
+        <div class="iblabel">&gt; SOLUTION</div>
+        <textarea id="mFix" placeholder="fix for tomorrow"></textarea>
+      </div>
+    </div>
+
+    <div class="inrow">
+      <input type="text" class="time" id="mTime" placeholder="9:00">
+    </div>
+    <button class="runbtn" id="mAdd">&gt; APPEND TO LOG</button>
+
+  </div>
+
+  <!-- LOG VIEW: history feed -->
+  <div class="view" id="viewLog">
+
+    <div id="entryFeed"></div>
+
+    <div class="chart-card">
+      <div class="ctitle">&gt; trend.log <span id="scoreBadge" style="float:right;"></span></div>
+      <svg id="trendSvg" width="100%" viewBox="0 0 320 110" preserveAspectRatio="none"></svg>
+      <div class="chart-caption">problems/day — lower is a clean build</div>
+    </div>
+
+  </div>
+
+  <!-- STATS VIEW -->
+  <div class="view" id="viewStats">
+    <div class="statgrid" id="statGrid"></div>
+    <div class="sectiontitle">&gt; daily breakdown</div>
+    <div class="daylist" id="dayList"></div>
+  </div>
+
+</main>
+
+<script>
+const STORE_KEY = "daylog_entries_v3";
+
+function dateKey(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function todayKey(){ return dateKey(new Date()); }
+function yesterdayKey(){
+  const d = new Date(); d.setDate(d.getDate()-1); return dateKey(d);
+}
+function fmtDay(key){
+  const d = new Date(key+"T00:00:00");
+  return d.toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'}).toUpperCase();
+}
+function loadAll(){
+  try{
+    const v3 = localStorage.getItem(STORE_KEY);
+    if(v3) return JSON.parse(v3);
+    const legacy = localStorage.getItem("daylog_entries_v2");
+    if(legacy){
+      const parsed = JSON.parse(legacy);
+      localStorage.setItem(STORE_KEY, JSON.stringify(parsed));
+      return parsed;
+    }
+    return {};
+  }
+  catch(e){ return {}; }
+}
+function saveAll(data){ localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+function ensureDay(all, key){ if(!all[key]) all[key] = []; return all[key]; }
+function escapeHtml(s){
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function showView(name){
+  ["today","log","stats"].forEach(n => {
+    document.getElementById("view"+capitalize(n)).classList.toggle("active", n === name);
+    document.getElementById("tab"+capitalize(n)).classList.toggle("active", n === name);
+  });
+  if(name === "stats") renderStats();
+  if(name === "log") { renderLogFeed(); renderChart(); }
+}
+function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+document.getElementById("tabToday").onclick = () => showView("today");
+document.getElementById("tabLog").onclick = () => showView("log");
+document.getElementById("tabStats").onclick = () => showView("stats");
+
+function renderAskZone(){
+  const all = loadAll();
+  const yKey = yesterdayKey();
+  const yList = all[yKey] || [];
+  const pending = yList.filter(item => item.fix && !item.done);
+  const askZone = document.getElementById("askZone");
+  askZone.innerHTML = "";
+  if(pending.length){
+    const card = document.createElement("div");
+    card.className = "ask-card";
+    card.innerHTML = `<div class="ahead">&gt; DID YOU MAKE YESTERDAY'S CORRECTIONS?</div>`;
+    pending.forEach((item) => {
+      const realIdx = yList.indexOf(item);
+      const row = document.createElement("div");
+      row.className = "ask-row";
+      row.innerHTML = `
+        <button class="tick-btn ${item.done?'done':''}" style="flex:0 0 26px;width:26px;height:26px;font-size:13px;" data-daykey="${yKey}" data-idx="${realIdx}">${item.done ? "✓" : ""}</button>
+        <div class="block-text" style="color:var(--green);">${escapeHtml(item.fix)}</div>
+      `;
+      card.appendChild(row);
+    });
+    askZone.appendChild(card);
+    bindTickButtons();
+  }
+}
+
+function bindTickButtons(){
+  document.querySelectorAll(".tick-btn").forEach(btn => {
+    btn.onclick = () => {
+      const all = loadAll();
+      const dk = btn.dataset.daykey;
+      const idx = parseInt(btn.dataset.idx);
+      if(all[dk] && all[dk][idx]){
+        all[dk][idx].done = !all[dk][idx].done;
+        saveAll(all);
+        renderAskZone();
+        renderLogFeed();
+      }
+    };
+  });
+}
+
+function renderToday(){
+  const tKey = todayKey();
+  document.getElementById("todayLabelText").textContent = fmtDay(tKey) + " · [TODAY]";
+  renderAskZone();
+
+  document.getElementById("mAdd").onclick = () => {
+    const text = document.getElementById("mText").value.trim();
+    if(!text) return;
+    const time = document.getElementById("mTime").value.trim();
+    const fix = document.getElementById("mFix").value.trim();
+    const all = loadAll();
+    const list = ensureDay(all, tKey);
+    list.push({text, time, fix, done:false});
+    saveAll(all);
+    document.getElementById("mText").value = "";
+    document.getElementById("mTime").value = "";
+    document.getElementById("mFix").value = "";
+  };
+}
+
+const ARROW_SVG = `
+<svg width="28" height="20" viewBox="0 0 28 20">
+  <path d="M6 2 L14 14 L22 2" stroke="#00FF41" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+function buildEntryPairHtml(item, dayKey, idx, dayLabel){
+  const hasFix = !!item.fix;
+  return `
+    <div class="entry-pair">
+      <div class="block problem">
+        <div class="block-tag">[!] PROBLEM DETECTED</div>
+        <div class="block-date">${dayLabel}${item.time ? " · "+escapeHtml(item.time) : ""}</div>
+        <div class="block-text">${escapeHtml(item.text)}</div>
+      </div>
+      ${hasFix ? `
+      <div class="block solution">
+        <div class="block-tag">&gt; SOLUTION</div>
+        <div class="block-date">${dayLabel}</div>
+        <div class="block-text ${item.done ? 'faded' : ''}">${escapeHtml(item.fix)}</div>
+        <div class="solution-bottom">
+          <button class="tick-btn ${item.done?'done':''}" data-daykey="${dayKey}" data-idx="${idx}">${item.done ? "✓" : ""}</button>
+        </div>
+      </div>` : ``}
+    </div>
+  `;
+}
+
+function renderLogFeed(){
+  const all = loadAll();
+  const feed = document.getElementById("entryFeed");
+  const keys = Object.keys(all).sort().reverse();
+  let html = "";
+  let count = 0;
+  keys.forEach(k => {
+    const list = all[k] || [];
+    const label = fmtDay(k);
+    list.slice().reverse().forEach((item) => {
+      const realIdx = list.indexOf(item);
+      html += buildEntryPairHtml(item, k, realIdx, label);
+      count++;
+    });
+  });
+  feed.innerHTML = count > 0 ? html : `<div class="empty-line">// no entries yet — log one in the TODAY tab</div>`;
+  bindTickButtons();
+}
+
+function renderChart(){
+  const all = loadAll();
+  const keys = Object.keys(all).sort();
+  const recent = keys.slice(-14);
+  const counts = recent.map(k => (all[k] || []).length);
+
+  const svg = document.getElementById("trendSvg");
+  const W = 320, H = 110, padL = 22, padR = 8, padT = 10, padB = 20;
+
+  if(recent.length === 0){
+    svg.innerHTML = `<text x="160" y="58" text-anchor="middle" font-size="11" fill="#0E8C2C" font-family="monospace">// no history yet</text>`;
+    document.getElementById("scoreBadge").textContent = "";
+    return;
+  }
+
+  const max = Math.max(1, ...counts);
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const n = recent.length;
+
+  const pts = recent.map((k,i) => {
+    const x = n === 1 ? padL + innerW/2 : padL + (innerW * i / (n-1));
+    const y = padT + innerH - (counts[i]/max)*innerH;
+    return {x,y,k,c:counts[i]};
+  });
+
+  let path = `M ${pts[0].x} ${pts[0].y}`;
+  for(let i=1;i<pts.length;i++){ path += ` L ${pts[i].x} ${pts[i].y}`; }
+
+  let svgInner = `<line x1="${padL}" y1="${padT+innerH}" x2="${W-padR}" y2="${padT+innerH}" stroke="#0E3D17" stroke-width="1"/>`;
+  svgInner += `<path d="${path}" fill="none" stroke="#00FF41" stroke-width="1.6" stroke-linejoin="miter"/>`;
+  pts.forEach((p,i) => {
+    const isLast = i === pts.length-1;
+    svgInner += `<rect x="${p.x-2}" y="${p.y-2}" width="4" height="4" fill="${isLast?'#00FF41':'#0E8C2C'}"/>`;
+  });
+  const labelIdxs = n === 1 ? [0] : [0, Math.floor((n-1)/2), n-1];
+  labelIdxs.forEach(i => {
+    const d = new Date(pts[i].k + "T00:00:00");
+    const label = d.toLocaleDateString(undefined,{month:'numeric',day:'numeric'});
+    svgInner += `<text x="${pts[i].x}" y="${H-5}" text-anchor="middle" font-size="9" fill="#0E8C2C" font-family="monospace">${label}</text>`;
+  });
+  svg.innerHTML = svgInner;
+
+  const total = counts.reduce((a,b)=>a+b,0);
+  const avg = (total/counts.length).toFixed(1);
+  document.getElementById("scoreBadge").textContent = `AVG ${avg}/DAY`;
+}
+
+function renderStats(){
+  const all = loadAll();
+  const keys = Object.keys(all).sort();
+
+  let totalMistakes = 0, totalCorrections = 0, completedCorrections = 0;
+  keys.forEach(k => {
+    const list = all[k] || [];
+    totalMistakes += list.length;
+    list.forEach(item => {
+      if(item.fix){
+        totalCorrections++;
+        if(item.done) completedCorrections++;
+      }
+    });
+  });
+
+  const daysTracked = keys.length;
+  const completionRate = totalCorrections > 0 ? Math.round((completedCorrections/totalCorrections)*100) : 0;
+
+  document.getElementById("statGrid").innerHTML = `
+    <div class="statbox"><div class="sval">${daysTracked}</div><div class="slabel">DAYS TRACKED</div></div>
+    <div class="statbox"><div class="sval">${totalMistakes}</div><div class="slabel">PROBLEMS</div></div>
+    <div class="statbox"><div class="sval">${completedCorrections}</div><div class="slabel">SOLVED OF ${totalCorrections}</div></div>
+    <div class="statbox"><div class="sval">${completionRate}%</div><div class="slabel">COMPLETION RATE</div></div>
+  `;
+
+  const dayList = document.getElementById("dayList");
+  if(daysTracked === 0){
+    dayList.innerHTML = `<div class="empty-line" style="padding:16px 0;">// no days logged yet</div>`;
+  } else {
+    const recent = keys.slice(-30).reverse();
+    dayList.innerHTML = recent.map(k => {
+      const list = all[k] || [];
+      const withFix = list.filter(i => i.fix);
+      const done = withFix.filter(i => i.done).length;
+      const pendingCt = withFix.length - done;
+      return `
+        <div class="drow">
+          <div class="dname">${fmtDay(k)}</div>
+          <div class="dstats">
+            <span>${list.length} PROB</span>
+            <span class="ok">${done} SOLVED</span>
+            ${pendingCt > 0 ? `<span class="pending">${pendingCt} OPEN</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+renderToday();
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+
+</body>
+</html>
